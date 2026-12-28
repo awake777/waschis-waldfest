@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#cfe6b4">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Waschi"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Waschi</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="symbol-180.png"><link rel="icon" href="symbol-180.png">
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:18px/1.45 system-ui,-apple-system,sans-serif;color:#3b2a1c;background:linear-gradient(#bfe0f5,#e9f2d2 55%,#b9d98e);display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+main{width:min(100%,430px);background:#fff8e8;border:4px solid #a8743f;border-radius:28px;padding:26px 24px;box-shadow:0 8px 0 rgba(90,55,25,.35);text-align:center}
+img{width:112px;height:112px;border-radius:26px;display:block;margin:0 auto 14px}
+h1{font-size:24px;margin:0 0 6px}p{margin:0 0 14px}
+input{width:100%;font:inherit;font-size:19px;padding:13px 14px;border:3px solid #d9b36a;border-radius:14px;background:#fff;color:inherit;margin-bottom:12px}
+input:focus-visible,button:focus-visible{outline:4px solid #2f7fd0;outline-offset:2px}
+button{font:inherit;font-weight:700;width:100%;padding:14px;border:0;border-radius:14px;background:#ffc93c;color:#3b2a1c;box-shadow:0 5px 0 #cf8a12}button:active{transform:translateY(3px);box-shadow:0 2px 0 #cf8a12}button:disabled{opacity:.55}
+#fehler{color:#a32318;min-height:1.4em;margin:12px 0 0}
+.balken{height:22px;border-radius:99px;background:#eadfc4;overflow:hidden;border:3px solid #a8743f}.balken i{display:block;height:100%;width:0;background:#4f9a5c;transition:width .25s}
+.klein{font-size:15px;opacity:.85;margin:12px 0 0}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<img src="symbol-180.png" alt="">
+<section id="code" hidden><h1>Familiencode</h1><p>Bitte einmal eingeben. Danach startet die App von selbst.</p>
+<form id="f"><input id="c" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Familiencode" enterkeyhint="go"><button id="los">Öffnen</button></form><p id="fehler" role="alert"></p>
+<p class="klein" id="tipp" hidden>Zuerst über „Teilen“ und „Zum Home-Bildschirm“ ablegen, dann dort öffnen und den Code eingeben.</p></section>
+<section id="laden" hidden><h1 id="was">Einen Moment</h1><p id="stand"></p><div class="balken"><i id="b"></i></div><p class="klein" id="hinweis"></p></section>
+</main>
+<script>
+const $=i=>document.getElementById(i),SALZ='waschis-waldfest/2026',RUNDEN=600000,KISTE='waschi-daten',W=new URL('./',location).pathname;
+const db=()=>new Promise((ok,nein)=>{const r=indexedDB.open('waschi',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>nein(r.error)});
+const tu=async(m,f)=>{const d=await db();return new Promise((ok,nein)=>{const t=d.transaction('s',m),q=f(t.objectStore('s'));t.oncomplete=()=>{d.close();ok(q&&q.result)};t.onerror=t.onabort=()=>{d.close();nein(t.error)}})},lies=k=>tu('readonly',s=>s.get(k)),merk=(k,v)=>tu('readwrite',s=>s.put(v,k));
+const zeig=n=>{$('code').hidden=n!=='code';$('laden').hidden=n!=='laden'};
+const ableiten=async t=>{const n=t.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]/g,''),k=await crypto.subtle.importKey('raw',new TextEncoder().encode(n),'PBKDF2',false,['deriveBits']),b=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(SALZ),iterations:RUNDEN},k,512));return{key:await crypto.subtle.importKey('raw',b.slice(0,32),'AES-GCM',false,['encrypt','decrypt']),f:[...b.slice(32)].map(x=>x.toString(16).padStart(2,'0')).join('')}};
+const auf=async(b,key)=>crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12));
+/* der Dateiplan ist selbst verschlüsselt; nur mit dem richtigen Code lässt er sich lesen */
+const planHolen=async key=>{const a=await fetch('daten/plan.bin?'+Date.now(),{cache:'no-store'});if(!a.ok)throw Error('netz');return JSON.parse(new TextDecoder().decode(await auf(await a.arrayBuffer(),key)))};
+const holen=async(plan,melde)=>{const c=await caches.open(KISTE),alle=Object.values(plan.d),fehlt=[];for(const d of alle)if(!await c.match(W+'daten/'+d.h+'.bin'))fehlt.push(d);const ges=fehlt.reduce((a,d)=>a+d.g,0);let da=0;melde&&melde(0,ges);
+ for(const d of fehlt){const a=await fetch('daten/'+d.h+'.bin');if(!a.ok)throw Error('netz');const r=a.body.getReader(),teile=[];let n=0;for(;;){const{done,value}=await r.read();if(done)break;teile.push(value);n+=value.length;melde&&melde(da+n,ges)}if(n!==d.g)throw Error('netz');da+=n;await c.put(W+'daten/'+d.h+'.bin',new Response(new Blob(teile)))}
+ await merk('plan',plan);const gut=new Set(alle.map(d=>W+'daten/'+d.h+'.bin'));for(const q of await c.keys())if(!gut.has(new URL(q.url).pathname))await c.delete(q)};
+const bereit=async()=>{const r=await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await new Promise(k=>{navigator.serviceWorker.addEventListener('controllerchange',k,{once:true});setTimeout(k,3000)});return r};
+const starten=()=>location.replace(W+'spiel/index.html');
+const balken=(n,g)=>{$('b').style.width=(g?n/g*100:100)+'%';$('stand').textContent=g?`${(n/1048576).toFixed(0)} von ${(g/1048576).toFixed(0)} MB`:''};
+const ladenUndLos=async(plan,neu)=>{zeig('laden');$('was').textContent=neu?'Neue Version wird geladen':'Das Spiel wird geladen';$('hinweis').textContent='Nur beim ersten Mal. Danach geht es auch ohne Internet.';await holen(plan,balken);await bereit();starten()};
+const fehlerText=e=>e&&e.message==='netz'||e instanceof TypeError?'Keine Verbindung. Bitte prüfen, ob Internet da ist.':'Das hat nicht geklappt. Bitte noch einmal versuchen.';
+(async()=>{
+ if(!('serviceWorker'in navigator)||!window.DecompressionStream||!crypto.subtle){zeig('code');$('f').hidden=true;$('fehler').textContent='Dieser Browser ist zu alt. Nötig ist mindestens iOS oder iPadOS 16.4.';return}
+ navigator.serviceWorker.register('sw.js').catch(()=>{});try{navigator.storage?.persist?.()}catch(e){}
+ const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone;$('tipp').hidden=!!app;
+ const key=await lies('key').catch(()=>null),alt=await lies('plan').catch(()=>null),q=location.search;
+ if(key){zeig('laden');$('was').textContent='Einen Moment';let plan=null;try{plan=await Promise.race([planHolen(key),new Promise((_,n)=>setTimeout(()=>n(Error('netz')),alt?2500:20000))])}catch(e){if(e&&e.name==='OperationError'){await merk('key',null);zeig('code');$('fehler').textContent='Der Familiencode wurde geändert. Bitte neu eingeben.';return}}
+  if(alt&&(!plan||plan.v===alt.v)&&!q)return bereit().then(starten);
+  try{if(plan)return await ladenUndLos(plan,!!alt);if(alt&&q!=='?holen'){await bereit();return starten()}throw Error('netz')}catch(e){if(alt&&!q){await bereit();return starten()}$('was').textContent='Hoppla';$('stand').textContent=fehlerText(e);$('hinweis').textContent='';const b=document.createElement('button');b.textContent='Noch einmal';b.onclick=()=>location.replace(W);$('laden').append(b);return}}
+ zeig('code');
+ $('f').onsubmit=async e=>{e.preventDefault();const t=$('c').value;if(!t.trim())return;$('los').disabled=true;$('los').textContent='Prüfe …';$('fehler').textContent='';try{const s=await ableiten(t);let plan;try{plan=await planHolen(s.key)}catch(x){if(x&&x.name==='OperationError')throw Error('code');throw x}await merk('key',s.key);await merk('f',s.f);await ladenUndLos(plan)}catch(x){zeig('code');$('fehler').textContent=x&&x.message==='code'?'Der Code stimmt nicht. Bitte noch einmal genau eingeben.':fehlerText(x)}$('los').disabled=false;$('los').textContent='Öffnen'};
+})();
+</script>
+</body>
+</html>
