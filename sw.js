@@ -1,5 +1,5 @@
 /* Hält die verschlüsselten Dateien auf dem Gerät und entschlüsselt sie erst beim Anzeigen */
-const KISTE='waschi-daten',HUELLE='waschi-huelle-1',TYP={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8'};
+const KISTE='waschi-daten',HUELLE='waschi-huelle-1',TYP={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',webp:'image/webp'};
 const db=()=>new Promise((ok,nein)=>{const r=indexedDB.open('waschi',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>nein(r.error)});
 const lies=async k=>{const d=await db();return new Promise((ok,nein)=>{const q=d.transaction('s').objectStore('s').get(k);q.onsuccess=()=>{d.close();ok(q.result)};q.onerror=()=>{d.close();nein(q.error)}})};
 self.addEventListener('install',e=>e.waitUntil(caches.open(HUELLE).then(c=>c.addAll(['./','index.html','manifest.webmanifest','symbol-180.png','symbol-512.png'].map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
